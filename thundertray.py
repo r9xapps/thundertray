@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+from functools import cache
 
 from PyQt6.QtCore import QObject, QProcess, QTimer, pyqtClassInfo, pyqtSlot
 from PyQt6.QtDBus import QDBus, QDBusConnection, QDBusMessage
@@ -23,12 +24,22 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 SERVICE = "org.thundertray.Tray"
 PATH = "/Tray"
-FLATPAK_ID = "org.mozilla.Thunderbird"
+# The Flatpak ID's spelling varies by repository: Flathub retired the capital-T
+# ID in favor of lowercase, Fedora also ships net.thunderbird.Thunderbird, and
+# ESR has its own ID. THUNDERTRAY_FLATPAK_ID overrides this list.
+FLATPAK_IDS = (
+    "org.mozilla.thunderbird",
+    "org.mozilla.Thunderbird",
+    "org.mozilla.thunderbird_esr",
+    "net.thunderbird.Thunderbird",
+)
+# Profile roots, relative to home. The Flatpak roots wildcard the app ID, which
+# also finds profiles left under a retired ID after a Flatpak rename.
 PROFILE_ROOTS = (
-    "~/.thunderbird",
-    "~/.config/thunderbird",
-    f"~/.var/app/{FLATPAK_ID}/.thunderbird",
-    f"~/.var/app/{FLATPAK_ID}/config/thunderbird",
+    ".thunderbird",
+    ".config/thunderbird",
+    ".var/app/*/.thunderbird",
+    ".var/app/*/config/thunderbird",
 )
 UNREAD_POLL_MS = 5000
 # From Thunderbird's nsMsgFolderFlags.idl.
@@ -38,9 +49,11 @@ FOLDER_FLAG_VIRTUAL = 0x20
 
 def find_folder_cache():
     """Returns the most recently saved folderCache.json, which is the profile in use."""
+    # Only home is escaped: it is literal, while the roots may contain globs.
+    home = glob.escape(os.path.expanduser("~"))
     paths = []
     for root in PROFILE_ROOTS:
-        paths += glob.glob(os.path.join(glob.escape(os.path.expanduser(root)), "*", "folderCache.json"))
+        paths += glob.glob(os.path.join(home, root, "*", "folderCache.json"))
     return max(paths, key=os.path.getmtime, default=None)
 
 
@@ -57,13 +70,27 @@ def count_unread(path):
     return max(0, total)
 
 
+@cache
+def flatpak_thunderbird_id():
+    """Returns the installed Thunderbird Flatpak's ID, or None.
+
+    Cached for the session, so restart ThunderTray after installing Thunderbird.
+    """
+    override = os.environ.get("THUNDERTRAY_FLATPAK_ID")
+    for app_id in (override,) if override else FLATPAK_IDS:
+        installed = subprocess.run(["flatpak", "info", app_id], capture_output=True)
+        if installed.returncode == 0:
+            return app_id
+    return None
+
+
 def thunderbird_command():
     if shutil.which("thunderbird"):
         return ["thunderbird"]
     if shutil.which("flatpak"):
-        installed = subprocess.run(["flatpak", "info", FLATPAK_ID], capture_output=True)
-        if installed.returncode == 0:
-            return ["flatpak", "run", FLATPAK_ID]
+        app_id = flatpak_thunderbird_id()
+        if app_id:
+            return ["flatpak", "run", app_id]
     return None
 
 

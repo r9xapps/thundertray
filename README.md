@@ -25,7 +25,7 @@ The icon starts right away and at every login. Run the same command again to upd
 ### Requirements
 
 - KDE Plasma 6
-- Thunderbird, installed as a system package or from Flatpak
+- Thunderbird, installed as a system package or from Flatpak. All known Flatpak app IDs are detected automatically; set `THUNDERTRAY_FLATPAK_ID` to override.
 - Python 3 and PyQt6
 
 On Fedora, the installer offers to install PyQt6 for you with `sudo dnf install python3-pyqt6`. On other distributions, install PyQt6 with your package manager first. ThunderTray has been used on Fedora 44 only.
