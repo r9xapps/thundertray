@@ -20,7 +20,7 @@ cd thundertray
 ./install.sh
 ```
 
-The icon starts right away and at every login. Run the same command again to update.
+The icon starts right away and at every login.
 
 ### Requirements
 
@@ -29,6 +29,23 @@ The icon starts right away and at every login. Run the same command again to upd
 - Python 3 and PyQt6
 
 On Fedora, the installer offers to install PyQt6 for you with `sudo dnf install python3-pyqt6`. On other distributions, install PyQt6 with your package manager first. ThunderTray has been used on Fedora 44 only.
+
+## Update
+
+Run the installer again — it upgrades in place, restarts the tray icon, and prints its checks:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/r9xapps/thundertray/main/install.sh | sh
+```
+
+Or, from a checkout:
+
+```sh
+git pull
+./install.sh
+```
+
+Either way, the installer first stops the running tray icon (bringing back any Thunderbird windows it has hidden), then reinstalls the KWin script and `~/.local/bin/thundertray`, and starts the new version. No separate uninstall step is needed.
 
 ## Usage
 
